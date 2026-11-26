@@ -121,3 +121,94 @@ export function rankBorrowsByOrgLocal(
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
     .slice(0, limit)
 }
+
+/** Bump week ranking after a scan without recomputing from today's-only rows. */
+export function bumpAttendanceRank(
+  ranks: AttendanceRank[],
+  record: AttendanceRecord,
+  limit = 5
+): AttendanceRank[] {
+  const next = ranks.map((row) => ({ ...row }))
+  const existing = next.find((row) => row.memberId === record.memberId)
+  if (existing) {
+    existing.count += 1
+  } else {
+    next.push({
+      memberId: record.memberId,
+      name: record.name,
+      department: record.department,
+      count: 1,
+    })
+  }
+  return next
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, limit)
+}
+
+export function bumpBorrowSummary(
+  previous: CalculatorSummary,
+  record: CalculatorRecord
+): CalculatorSummary {
+  let outNow = previous.outNow
+  let borrowedToday = previous.borrowedToday
+  let returnedToday = previous.returnedToday
+  if (record.type === "Borrow") {
+    outNow += 1
+    if (isSameLocalDay(record.scannedAt)) borrowedToday += 1
+  } else {
+    outNow = Math.max(0, outNow - 1)
+    if (isSameLocalDay(record.scannedAt)) returnedToday += 1
+  }
+  return {
+    outNow,
+    borrowedToday,
+    returnedToday,
+    returnRate:
+      borrowedToday === 0
+        ? 0
+        : Math.round((returnedToday / borrowedToday) * 100),
+  }
+}
+
+export function bumpBorrowCollegeRank(
+  ranks: GroupRank[],
+  record: CalculatorRecord
+): GroupRank[] {
+  if (record.type !== "Borrow") return ranks
+  const next = ranks.map((row) => ({ ...row }))
+  const existing = next.find((row) => row.key === record.college)
+  if (existing) {
+    existing.count += 1
+  } else {
+    next.push({
+      key: record.college,
+      label: record.college,
+      count: 1,
+    })
+  }
+  return next.sort(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label)
+  )
+}
+
+export function bumpBorrowOrgRank(
+  ranks: GroupRank[],
+  record: CalculatorRecord,
+  limit = 5
+): GroupRank[] {
+  if (record.type !== "Borrow") return ranks
+  const next = ranks.map((row) => ({ ...row }))
+  const existing = next.find((row) => row.key === record.organization)
+  if (existing) {
+    existing.count += 1
+  } else {
+    next.push({
+      key: record.organization,
+      label: record.organization,
+      count: 1,
+    })
+  }
+  return next
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, limit)
+}
