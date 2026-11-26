@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
+import { AdminActivityLogsSkeleton } from "@/components/admin/admin-activity-logs-skeleton"
 import { AdminActivityLogsTable } from "@/components/admin/admin-activity-logs-table"
 import { Button } from "@/components/ui/button"
 import type { AdminActivityRow } from "@/data/admin"
@@ -71,9 +72,7 @@ export function AdminActivityLogsPage() {
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading activity…</p>
-        </div>
+        <AdminActivityLogsSkeleton />
       ) : (
         <AdminActivityLogsTable
           rows={rows}
