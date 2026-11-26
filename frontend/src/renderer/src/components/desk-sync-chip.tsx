@@ -6,31 +6,60 @@ type DeskSyncChipProps = {
   className?: string
 }
 
-export function DeskSyncChip({ status, className }: DeskSyncChipProps) {
-  let label = "Online"
+type DotTone = "green" | "amber" | "red"
+
+function resolveLabel(status: DeskSyncStatus): string {
   if (!status.hasSnapshot && !status.online) {
-    label = "Offline · no roster"
-  } else if (status.syncing) {
-    label = `Syncing… · ${status.pendingCount} pending`
-  } else if (!status.online && status.pendingCount > 0) {
-    label = `Offline · ${status.pendingCount} pending`
-  } else if (!status.online) {
-    label = "Offline"
-  } else if (status.pendingCount > 0) {
-    label = `Online · ${status.pendingCount} pending`
-  } else if (status.lastError) {
-    label = "Online · sync issue"
+    return "Offline · no roster"
   }
+  if (status.syncing) {
+    return `Syncing… · ${status.pendingCount} pending`
+  }
+  if (!status.online && status.pendingCount > 0) {
+    return `Offline · ${status.pendingCount} pending`
+  }
+  if (!status.online) {
+    return "Offline"
+  }
+  if (status.pendingCount > 0) {
+    return `Online · ${status.pendingCount} pending`
+  }
+  if (status.lastError) {
+    return "Online · sync issue"
+  }
+  return "Online"
+}
+
+function resolveDotTone(status: DeskSyncStatus): DotTone {
+  if (!status.online) return "red"
+  if (status.syncing || status.pendingCount > 0 || status.lastError) {
+    return "amber"
+  }
+  return "green"
+}
+
+export function DeskSyncChip({ status, className }: DeskSyncChipProps) {
+  const label = resolveLabel(status)
+  const tone = resolveDotTone(status)
 
   return (
     <p
       className={cn(
-        "text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase",
+        "inline-flex items-center gap-2 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase",
         className
       )}
       title={status.lastError ?? undefined}
     >
-      {label}
+      <span>{label}</span>
+      <span
+        aria-hidden
+        className={cn(
+          "inline-block size-2 shrink-0 rounded-full",
+          tone === "green" && "animate-pulse bg-emerald-500",
+          tone === "amber" && "bg-amber-500",
+          tone === "red" && "bg-red-500"
+        )}
+      />
     </p>
   )
 }
