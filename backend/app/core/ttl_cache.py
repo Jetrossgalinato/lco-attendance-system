@@ -43,3 +43,4 @@ def invalidate_admin_caches() -> None:
     cache_invalidate_prefix("admin:activity:")
     cache_invalidate_prefix("admin:attendance-employees")
     cache_invalidate_prefix("admin:currently-out")
+    cache_invalidate_prefix("admin:members")

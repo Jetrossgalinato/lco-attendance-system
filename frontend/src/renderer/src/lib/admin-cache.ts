@@ -27,7 +27,8 @@ export function invalidateAdminCaches(): void {
       key === "dashboard" ||
       key === "currently-out" ||
       key.startsWith("activity:") ||
-      key.startsWith("attendance-employees")
+      key.startsWith("attendance-employees") ||
+      key.startsWith("members:")
     ) {
       store.delete(key)
     }
@@ -43,6 +44,12 @@ export function attendanceEmployeesCacheKey(
   to?: string
 ): string {
   return `attendance-employees:${from ?? "*"}:${to ?? "*"}`
+}
+
+export function membersCacheKey(
+  active: "all" | "true" | "false" = "all"
+): string {
+  return `members:${active}`
 }
 
 export const CURRENTLY_OUT_CACHE_KEY = "currently-out"

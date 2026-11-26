@@ -14,6 +14,7 @@ import {
   attendanceEmployeesCacheKey,
   CURRENTLY_OUT_CACHE_KEY,
   invalidateAdminCaches,
+  membersCacheKey,
 } from "@/lib/admin-cache"
 import type {
   CurrentlyOutRow,
@@ -545,8 +546,15 @@ function mapManagedMember(row: MemberApi): ManagedMember {
 }
 
 export async function fetchMembers(
-  active: "all" | "true" | "false" = "all"
+  active: "all" | "true" | "false" = "all",
+  options: { force?: boolean } = {}
 ): Promise<ManagedMember[]> {
+  const key = membersCacheKey(active)
+  if (!options.force) {
+    const cached = adminCacheGet<ManagedMember[]>(key)
+    if (cached) return cached
+  }
+
   const params = new URLSearchParams({ active })
   const response = await apiAuthFetch(
     `${API_URL}/members?${params.toString()}`
@@ -560,7 +568,9 @@ export async function fetchMembers(
     )
   }
   const rows = (await response.json()) as MemberApi[]
-  return rows.map(mapManagedMember)
+  const mapped = rows.map(mapManagedMember)
+  adminCacheSet(key, mapped)
+  return mapped
 }
 
 export async function fetchNextMemberId(): Promise<string> {

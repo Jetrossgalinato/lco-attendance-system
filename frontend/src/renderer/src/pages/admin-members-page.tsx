@@ -35,11 +35,11 @@ export function AdminMembersPage() {
   const [pendingDeactivate, setPendingDeactivate] =
     useState<ManagedMember | null>(null)
 
-  const loadMembers = useCallback(async () => {
+  const loadMembers = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     try {
-      const rows = await fetchMembers("all")
+      const rows = await fetchMembers("all", { force })
       setMembers(rows)
     } catch (err) {
       setMembers([])
@@ -50,7 +50,7 @@ export function AdminMembersPage() {
   }, [])
 
   useEffect(() => {
-    void loadMembers()
+    void loadMembers(false)
   }, [loadMembers])
 
   async function openCreate() {
@@ -175,7 +175,7 @@ export function AdminMembersPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadMembers()}
+            onClick={() => void loadMembers(true)}
           >
             Retry
           </Button>

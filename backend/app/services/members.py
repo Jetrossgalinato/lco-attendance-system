@@ -35,6 +35,13 @@ def list_members(
     *,
     active: str = "all",
 ) -> list[MemberOut]:
+    from app.core.ttl_cache import cache_get, cache_set
+
+    cache_key = f"admin:members:{active}"
+    cached = cache_get(cache_key)
+    if isinstance(cached, list):
+        return cached
+
     stmt = select(Member).order_by(Member.name.asc())
     if active == "true":
         stmt = stmt.where(Member.is_active.is_(True))
@@ -42,7 +49,10 @@ def list_members(
         stmt = stmt.where(Member.is_active.is_(False))
 
     rows = db.scalars(stmt).all()
-    return [serialize_member(row) for row in rows]
+    payload = [serialize_member(row) for row in rows]
+    cache_set(cache_key, payload)
+    return payload
+
 
 
 def next_member_id(db: Session) -> NextMemberIdOut:
