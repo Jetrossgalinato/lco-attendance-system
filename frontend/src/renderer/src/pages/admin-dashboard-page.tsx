@@ -21,14 +21,14 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     const rankingRange = weekToDateRange()
     try {
       const [nextDashboard, nextActivity] = await Promise.all([
-        fetchAdminDashboard(),
-        fetchAdminActivity(rankingRange),
+        fetchAdminDashboard({ force }),
+        fetchAdminActivity(rankingRange, { force }),
       ])
       setDashboard(nextDashboard)
       setActivity(nextActivity.slice(0, RECENT_ACTIVITY_LIMIT))
@@ -44,7 +44,7 @@ export function AdminDashboardPage() {
   }, [])
 
   useEffect(() => {
-    void loadDashboard()
+    void loadDashboard(false)
   }, [loadDashboard])
 
   return (
@@ -71,7 +71,7 @@ export function AdminDashboardPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadDashboard()}
+            onClick={() => void loadDashboard(true)}
           >
             Retry
           </Button>

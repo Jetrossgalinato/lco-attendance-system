@@ -1,0 +1,34 @@
+const TTL_MS = 60_000
+
+type CacheEntry = {
+  expiresAt: number
+  value: unknown
+}
+
+const store = new Map<string, CacheEntry>()
+
+export function adminCacheGet<T>(key: string): T | undefined {
+  const entry = store.get(key)
+  if (!entry) return undefined
+  if (entry.expiresAt <= Date.now()) {
+    store.delete(key)
+    return undefined
+  }
+  return entry.value as T
+}
+
+export function adminCacheSet(key: string, value: unknown, ttlMs = TTL_MS): void {
+  store.set(key, { expiresAt: Date.now() + ttlMs, value })
+}
+
+export function invalidateAdminCaches(): void {
+  for (const key of [...store.keys()]) {
+    if (key === "dashboard" || key.startsWith("activity:")) {
+      store.delete(key)
+    }
+  }
+}
+
+export function activityCacheKey(from?: string, to?: string): string {
+  return `activity:${from ?? "*"}:${to ?? "*"}`
+}

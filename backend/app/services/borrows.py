@@ -319,6 +319,9 @@ def create_scan(
     db.add(record)
     db.commit()
     db.refresh(record)
+    from app.core.ttl_cache import invalidate_admin_caches
+
+    invalidate_admin_caches()
 
     loaded = db.scalar(
         select(BorrowRecord)

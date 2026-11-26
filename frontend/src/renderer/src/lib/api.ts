@@ -7,6 +7,12 @@ import type {
   StatusSlice,
   WeeklyAttendancePoint,
 } from "@/data/admin"
+import {
+  activityCacheKey,
+  adminCacheGet,
+  adminCacheSet,
+  invalidateAdminCaches,
+} from "@/lib/admin-cache"
 import type {
   CurrentlyOutRow,
   EmployeeAttendanceStats,
@@ -466,6 +472,7 @@ export async function createAttendanceScan(
     }
   }
 
+  invalidateAdminCaches()
   const row = (await response.json()) as AttendanceRecordApi
   return { ok: true, record: mapAttendanceRecord(row) }
 }
@@ -581,7 +588,9 @@ export async function createMember(
       )
     )
   }
-  return mapManagedMember((await response.json()) as MemberApi)
+  const member = mapManagedMember((await response.json()) as MemberApi)
+  invalidateAdminCaches()
+  return member
 }
 
 export async function updateMember(
@@ -604,7 +613,9 @@ export async function updateMember(
       )
     )
   }
-  return mapManagedMember((await response.json()) as MemberApi)
+  const member = mapManagedMember((await response.json()) as MemberApi)
+  invalidateAdminCaches()
+  return member
 }
 
 type BorrowRecordApi = {
@@ -790,6 +801,7 @@ export async function createBorrowScan(
     }
   }
 
+  invalidateAdminCaches()
   const row = (await response.json()) as BorrowRecordApi
   return { ok: true, record: mapBorrowRecord(row) }
 }
@@ -837,8 +849,15 @@ function mapActivityItem(row: ActivityItemApi): AdminActivityRow {
 }
 
 export async function fetchAdminActivity(
-  range: AttendanceDateRange = {}
+  range: AttendanceDateRange = {},
+  options: { force?: boolean } = {}
 ): Promise<AdminActivityRow[]> {
+  const key = activityCacheKey(range.from, range.to)
+  if (!options.force) {
+    const cached = adminCacheGet<AdminActivityRow[]>(key)
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(
     `${API_URL}/admin/activity${attendanceRangeQuery(range)}`
   )
@@ -851,7 +870,9 @@ export async function fetchAdminActivity(
     )
   }
   const rows = (await response.json()) as ActivityItemApi[]
-  return rows.map(mapActivityItem)
+  const mapped = rows.map(mapActivityItem)
+  adminCacheSet(key, mapped)
+  return mapped
 }
 
 type DashboardKpiApi = {
@@ -895,7 +916,14 @@ function mapDashboard(row: DashboardApi): AdminDashboardData {
   }
 }
 
-export async function fetchAdminDashboard(): Promise<AdminDashboardData> {
+export async function fetchAdminDashboard(
+  options: { force?: boolean } = {}
+): Promise<AdminDashboardData> {
+  if (!options.force) {
+    const cached = adminCacheGet<AdminDashboardData>("dashboard")
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(`${API_URL}/admin/dashboard`)
   if (!response.ok) {
     throw new Error(
@@ -905,5 +933,7 @@ export async function fetchAdminDashboard(): Promise<AdminDashboardData> {
       )
     )
   }
-  return mapDashboard((await response.json()) as DashboardApi)
+  const mapped = mapDashboard((await response.json()) as DashboardApi)
+  adminCacheSet("dashboard", mapped)
+  return mapped
 }

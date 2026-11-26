@@ -13,6 +13,13 @@ def list_activity(
     from_date: date | None = None,
     to_date: date | None = None,
 ) -> list[ActivityItemOut]:
+    from app.core.ttl_cache import cache_get, cache_set
+
+    cache_key = f"admin:activity:{from_date or '*'}:{to_date or '*'}"
+    cached = cache_get(cache_key)
+    if isinstance(cached, list):
+        return cached
+
     items: list[ActivityItemOut] = []
 
     for row in attendance_service.list_scans(
@@ -51,4 +58,5 @@ def list_activity(
         )
 
     items.sort(key=lambda item: item.occurred_at, reverse=True)
+    cache_set(cache_key, items)
     return items

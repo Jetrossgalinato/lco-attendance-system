@@ -82,6 +82,9 @@ def create_member(db: Session, body: MemberCreateRequest) -> MemberOut:
     db.add(member)
     db.commit()
     db.refresh(member)
+    from app.core.ttl_cache import invalidate_admin_caches
+
+    invalidate_admin_caches()
     return serialize_member(member)
 
 
@@ -119,4 +122,7 @@ def update_member(
 
     db.commit()
     db.refresh(member)
+    from app.core.ttl_cache import invalidate_admin_caches
+
+    invalidate_admin_caches()
     return serialize_member(member)
