@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { AdminMemberFormSheet } from "@/components/admin/admin-member-form-sheet"
+import { AdminMembersSkeleton } from "@/components/admin/admin-members-skeleton"
 import { AdminMembersTable } from "@/components/admin/admin-members-table"
 import { useAlert } from "@/components/alert-provider"
 import { Button } from "@/components/ui/button"
@@ -181,9 +182,7 @@ export function AdminMembersPage() {
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading members…</p>
-        </div>
+        <AdminMembersSkeleton className="min-h-0 flex-1" />
       ) : (
         <AdminMembersTable
           rows={members}
