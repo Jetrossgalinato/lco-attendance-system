@@ -10,11 +10,11 @@ export function AdminAttendanceMonitoringPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadEmployees = useCallback(async () => {
+  const loadEmployees = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     try {
-      const rows = await fetchAttendanceEmployees()
+      const rows = await fetchAttendanceEmployees({}, { force })
       setEmployees(rows)
     } catch (err) {
       setEmployees([])
@@ -27,7 +27,7 @@ export function AdminAttendanceMonitoringPage() {
   }, [])
 
   useEffect(() => {
-    void loadEmployees()
+    void loadEmployees(false)
   }, [loadEmployees])
 
   return (
@@ -54,7 +54,7 @@ export function AdminAttendanceMonitoringPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadEmployees()}
+            onClick={() => void loadEmployees(true)}
           >
             Retry
           </Button>

@@ -237,10 +237,17 @@ def list_employee_stats(
     from_date: date | None = None,
     to_date: date | None = None,
 ) -> list[EmployeeAttendanceOut]:
+    from app.core.ttl_cache import cache_get, cache_set
+
     if from_date is None or to_date is None:
         week_from, week_to = current_week_dates()
         from_date = from_date or week_from
         to_date = to_date or week_to
+
+    cache_key = f"admin:attendance-employees:{from_date}:{to_date}"
+    cached = cache_get(cache_key)
+    if isinstance(cached, list):
+        return cached
 
     start, end = parse_day_bounds(from_date, to_date)
     assert start is not None and end is not None
@@ -307,7 +314,7 @@ def list_employee_stats(
         .order_by(Member.name.asc())
     ).all()
 
-    return [
+    payload = [
         EmployeeAttendanceOut(
             id=member.id,
             name=member.name,
@@ -321,6 +328,9 @@ def list_employee_stats(
         )
         for member, present_week, late_week, scan_count_week, last_scan_at in rows
     ]
+    cache_set(cache_key, payload)
+    return payload
+
 
 
 class ConflictError(Exception):

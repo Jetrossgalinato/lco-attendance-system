@@ -11,6 +11,7 @@ import {
   activityCacheKey,
   adminCacheGet,
   adminCacheSet,
+  attendanceEmployeesCacheKey,
   invalidateAdminCaches,
 } from "@/lib/admin-cache"
 import type {
@@ -494,8 +495,15 @@ function mapEmployeeAttendance(
 }
 
 export async function fetchAttendanceEmployees(
-  range: AttendanceDateRange = {}
+  range: AttendanceDateRange = {},
+  options: { force?: boolean } = {}
 ): Promise<EmployeeAttendanceStats[]> {
+  const key = attendanceEmployeesCacheKey(range.from, range.to)
+  if (!options.force) {
+    const cached = adminCacheGet<EmployeeAttendanceStats[]>(key)
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(
     `${API_URL}/attendance/employees${attendanceRangeQuery(range)}`
   )
@@ -508,7 +516,9 @@ export async function fetchAttendanceEmployees(
     )
   }
   const rows = (await response.json()) as EmployeeAttendanceApi[]
-  return rows.map(mapEmployeeAttendance)
+  const mapped = rows.map(mapEmployeeAttendance)
+  adminCacheSet(key, mapped)
+  return mapped
 }
 
 type MemberApi = {

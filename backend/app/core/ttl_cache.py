@@ -41,3 +41,4 @@ def cache_invalidate_prefix(prefix: str) -> None:
 def invalidate_admin_caches() -> None:
     cache_invalidate_prefix("admin:dashboard")
     cache_invalidate_prefix("admin:activity:")
+    cache_invalidate_prefix("admin:attendance-employees")

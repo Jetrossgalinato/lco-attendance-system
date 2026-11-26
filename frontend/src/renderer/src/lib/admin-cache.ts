@@ -23,7 +23,11 @@ export function adminCacheSet(key: string, value: unknown, ttlMs = TTL_MS): void
 
 export function invalidateAdminCaches(): void {
   for (const key of [...store.keys()]) {
-    if (key === "dashboard" || key.startsWith("activity:")) {
+    if (
+      key === "dashboard" ||
+      key.startsWith("activity:") ||
+      key.startsWith("attendance-employees")
+    ) {
       store.delete(key)
     }
   }
@@ -31,4 +35,11 @@ export function invalidateAdminCaches(): void {
 
 export function activityCacheKey(from?: string, to?: string): string {
   return `activity:${from ?? "*"}:${to ?? "*"}`
+}
+
+export function attendanceEmployeesCacheKey(
+  from?: string,
+  to?: string
+): string {
+  return `attendance-employees:${from ?? "*"}:${to ?? "*"}`
 }
