@@ -7,6 +7,7 @@ import {
   WeeklyAttendanceChart,
 } from "@/components/admin/admin-charts"
 import { AdminActivityTable } from "@/components/admin/admin-activity-table"
+import { AdminDashboardSkeleton } from "@/components/admin/admin-dashboard-skeleton"
 import { AdminKpiCards } from "@/components/admin/admin-kpi-cards"
 import { Button } from "@/components/ui/button"
 import type { AdminActivityRow, AdminDashboardData } from "@/data/admin"
@@ -77,9 +78,7 @@ export function AdminDashboardPage() {
           </Button>
         </div>
       ) : loading || !dashboard ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading dashboard…</p>
-        </div>
+        <AdminDashboardSkeleton />
       ) : (
         <>
           <AdminKpiCards kpis={dashboard.kpis} />
