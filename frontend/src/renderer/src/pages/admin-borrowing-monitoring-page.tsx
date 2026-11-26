@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
+import { AdminBorrowingMonitoringSkeleton } from "@/components/admin/admin-borrowing-monitoring-skeleton"
 import { AdminCurrentlyOutTable } from "@/components/admin/admin-currently-out-table"
 import { Button } from "@/components/ui/button"
 import type { CurrentlyOutRow } from "@/data/admin-monitoring"
@@ -60,9 +61,7 @@ export function AdminBorrowingMonitoringPage() {
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading currently out…</p>
-        </div>
+        <AdminBorrowingMonitoringSkeleton className="min-h-0 flex-1" />
       ) : (
         <AdminCurrentlyOutTable
           rows={currentlyOut}
