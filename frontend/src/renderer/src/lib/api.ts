@@ -12,6 +12,7 @@ import {
   adminCacheGet,
   adminCacheSet,
   attendanceEmployeesCacheKey,
+  CURRENTLY_OUT_CACHE_KEY,
   invalidateAdminCaches,
 } from "@/lib/admin-cache"
 import type {
@@ -816,7 +817,14 @@ export async function createBorrowScan(
   return { ok: true, record: mapBorrowRecord(row) }
 }
 
-export async function fetchBorrowCurrentlyOut(): Promise<CurrentlyOutRow[]> {
+export async function fetchBorrowCurrentlyOut(
+  options: { force?: boolean } = {}
+): Promise<CurrentlyOutRow[]> {
+  if (!options.force) {
+    const cached = adminCacheGet<CurrentlyOutRow[]>(CURRENTLY_OUT_CACHE_KEY)
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(`${API_URL}/borrows/currently-out`)
   if (!response.ok) {
     throw new Error(
@@ -827,7 +835,9 @@ export async function fetchBorrowCurrentlyOut(): Promise<CurrentlyOutRow[]> {
     )
   }
   const rows = (await response.json()) as CurrentlyOutApi[]
-  return rows.map(mapCurrentlyOut)
+  const mapped = rows.map(mapCurrentlyOut)
+  adminCacheSet(CURRENTLY_OUT_CACHE_KEY, mapped)
+  return mapped
 }
 
 type ActivityItemApi = {

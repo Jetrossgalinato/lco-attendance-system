@@ -10,11 +10,11 @@ export function AdminBorrowingMonitoringPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadCurrentlyOut = useCallback(async () => {
+  const loadCurrentlyOut = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     try {
-      const rows = await fetchBorrowCurrentlyOut()
+      const rows = await fetchBorrowCurrentlyOut({ force })
       setCurrentlyOut(rows)
     } catch (err) {
       setCurrentlyOut([])
@@ -27,7 +27,7 @@ export function AdminBorrowingMonitoringPage() {
   }, [])
 
   useEffect(() => {
-    void loadCurrentlyOut()
+    void loadCurrentlyOut(false)
   }, [loadCurrentlyOut])
 
   return (
@@ -54,7 +54,7 @@ export function AdminBorrowingMonitoringPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadCurrentlyOut()}
+            onClick={() => void loadCurrentlyOut(true)}
           >
             Retry
           </Button>
