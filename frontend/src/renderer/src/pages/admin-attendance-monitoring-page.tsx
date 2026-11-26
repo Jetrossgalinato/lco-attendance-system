@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
+import { AdminAttendanceMonitoringSkeleton } from "@/components/admin/admin-attendance-monitoring-skeleton"
 import { AdminEmployeesTable } from "@/components/admin/admin-employees-table"
 import { Button } from "@/components/ui/button"
 import type { EmployeeAttendanceStats } from "@/data/admin-monitoring"
@@ -60,9 +61,7 @@ export function AdminAttendanceMonitoringPage() {
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading employees…</p>
-        </div>
+        <AdminAttendanceMonitoringSkeleton className="min-h-0 flex-1" />
       ) : (
         <AdminEmployeesTable rows={employees} className="min-h-0 flex-1" />
       )}
