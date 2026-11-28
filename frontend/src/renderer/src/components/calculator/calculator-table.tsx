@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { toDateInputValue } from "@/data/attendance"
 import {
   formatBorrowTime,
   type CalculatorRecord,
@@ -21,42 +22,23 @@ const PAGE_SIZE = 12
 
 type CalculatorTableProps = {
   records: CalculatorRecord[]
+  fromDate: string
+  toDate: string
+  onFromDateChange: (value: string) => void
+  onToDateChange: (value: string) => void
 }
 
-function toDateInputValue(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, "0")
-  const day = String(date.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
-}
-
-function startOfDay(dateValue: string): Date {
-  return new Date(`${dateValue}T00:00:00`)
-}
-
-function endOfDay(dateValue: string): Date {
-  return new Date(`${dateValue}T23:59:59.999`)
-}
-
-export function CalculatorTable({ records }: CalculatorTableProps) {
-  const today = toDateInputValue(new Date())
-  const [fromDate, setFromDate] = useState(today)
-  const [toDate, setToDate] = useState(today)
+export function CalculatorTable({
+  records,
+  fromDate,
+  toDate,
+  onFromDateChange,
+  onToDateChange,
+}: CalculatorTableProps) {
+  const today = toDateInputValue()
   const [page, setPage] = useState(1)
 
-  const filteredRecords = useMemo(() => {
-    const from = fromDate ? startOfDay(fromDate).getTime() : null
-    const to = toDate ? endOfDay(toDate).getTime() : null
-
-    return records.filter((record) => {
-      const scanned = new Date(record.scannedAt).getTime()
-      if (from !== null && scanned < from) return false
-      if (to !== null && scanned > to) return false
-      return true
-    })
-  }, [fromDate, records, toDate])
-
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE))
+  const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE))
 
   useEffect(() => {
     setPage(1)
@@ -70,13 +52,13 @@ export function CalculatorTable({ records }: CalculatorTableProps) {
 
   const pageRecords = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
-    return filteredRecords.slice(start, start + PAGE_SIZE)
-  }, [filteredRecords, page])
+    return records.slice(start, start + PAGE_SIZE)
+  }, [page, records])
 
   const rangeLabel =
-    filteredRecords.length === 0
+    records.length === 0
       ? "0 rows"
-      : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filteredRecords.length)} of ${filteredRecords.length}`
+      : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, records.length)} of ${records.length}`
 
   return (
     <section className="surface-card flex h-full flex-col overflow-hidden">
@@ -97,7 +79,7 @@ export function CalculatorTable({ records }: CalculatorTableProps) {
               type="date"
               value={fromDate}
               max={toDate || undefined}
-              onChange={(event) => setFromDate(event.target.value)}
+              onChange={(event) => onFromDateChange(event.target.value)}
               className="block h-9 w-[9.5rem] cursor-pointer px-2"
             />
           </label>
@@ -109,7 +91,7 @@ export function CalculatorTable({ records }: CalculatorTableProps) {
               type="date"
               value={toDate}
               min={fromDate || undefined}
-              onChange={(event) => setToDate(event.target.value)}
+              onChange={(event) => onToDateChange(event.target.value)}
               className="block h-9 w-[9.5rem] cursor-pointer px-2"
             />
           </label>
@@ -119,8 +101,8 @@ export function CalculatorTable({ records }: CalculatorTableProps) {
             size="sm"
             className="h-9 cursor-pointer"
             onClick={() => {
-              setFromDate(today)
-              setToDate(today)
+              onFromDateChange(today)
+              onToDateChange(today)
             }}
           >
             Today
@@ -128,17 +110,22 @@ export function CalculatorTable({ records }: CalculatorTableProps) {
         </div>
       </div>
 
-      {filteredRecords.length === 0 ? (
-        <p className="flex-1 px-5 py-10 text-sm text-muted-foreground">
-          No borrows in this date range.
-        </p>
+      {records.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-12 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
+            <Inbox className="size-5" strokeWidth={1.75} aria-hidden />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            No borrows in this date range.
+          </p>
+        </div>
       ) : (
         <>
           <div className="min-h-0 flex-1">
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Time</TableHead>
+                  <TableHead>Date & time</TableHead>
                   <TableHead>ID</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Calculator</TableHead>

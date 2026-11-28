@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
+import { AdminActivityLogsSkeleton } from "@/components/admin/admin-activity-logs-skeleton"
 import { AdminActivityLogsTable } from "@/components/admin/admin-activity-logs-table"
 import { Button } from "@/components/ui/button"
 import type { AdminActivityRow } from "@/data/admin"
@@ -18,24 +19,27 @@ export function AdminActivityLogsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadActivity = useCallback(async (from: string, to: string) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const next = await fetchAdminActivity({ from, to })
-      setRows(next)
-    } catch (err) {
-      setRows([])
-      setError(
-        err instanceof Error ? err.message : "Failed to load activity logs."
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const loadActivity = useCallback(
+    async (from: string, to: string, force = false) => {
+      setLoading(true)
+      setError(null)
+      try {
+        const next = await fetchAdminActivity({ from, to }, { force })
+        setRows(next)
+      } catch (err) {
+        setRows([])
+        setError(
+          err instanceof Error ? err.message : "Failed to load activity logs."
+        )
+      } finally {
+        setLoading(false)
+      }
+    },
+    []
+  )
 
   useEffect(() => {
-    void loadActivity(fromDate, toDate)
+    void loadActivity(fromDate, toDate, false)
   }, [fromDate, toDate, loadActivity])
 
   return (
@@ -62,15 +66,13 @@ export function AdminActivityLogsPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadActivity(fromDate, toDate)}
+            onClick={() => void loadActivity(fromDate, toDate, true)}
           >
             Retry
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading activity…</p>
-        </div>
+        <AdminActivityLogsSkeleton />
       ) : (
         <AdminActivityLogsTable
           rows={rows}

@@ -7,6 +7,26 @@ import type {
   StatusSlice,
   WeeklyAttendancePoint,
 } from "@/data/admin"
+import {
+  activityCacheKey,
+  adminCacheGet,
+  adminCacheSet,
+  attendanceEmployeesCacheKey,
+  CURRENTLY_OUT_CACHE_KEY,
+  invalidateAdminCaches,
+  membersCacheKey,
+} from "@/lib/admin-cache"
+import {
+  attendanceRankingCacheKey,
+  attendanceScansCacheKey,
+  attendanceSummaryCacheKey,
+  BORROW_SUMMARY_CACHE_KEY,
+  borrowRankingCacheKey,
+  borrowScansCacheKey,
+  deskCacheGet,
+  deskCacheSet,
+  invalidateDeskCaches,
+} from "@/lib/desk-cache"
 import type {
   CurrentlyOutRow,
   EmployeeAttendanceStats,
@@ -369,8 +389,15 @@ async function readErrorMessage(
 }
 
 export async function fetchAttendanceScans(
-  range: AttendanceDateRange = {}
+  range: AttendanceDateRange = {},
+  options: { force?: boolean } = {}
 ): Promise<AttendanceRecord[]> {
+  const key = attendanceScansCacheKey(range.from, range.to)
+  if (!options.force) {
+    const cached = deskCacheGet<AttendanceRecord[]>(key)
+    if (cached) return cached
+  }
+
   const response = await fetch(
     `${API_URL}/attendance/scans${attendanceRangeQuery(range)}`
   )
@@ -380,12 +407,21 @@ export async function fetchAttendanceScans(
     )
   }
   const rows = (await response.json()) as AttendanceRecordApi[]
-  return rows.map(mapAttendanceRecord)
+  const mapped = rows.map(mapAttendanceRecord)
+  deskCacheSet(key, mapped)
+  return mapped
 }
 
 export async function fetchAttendanceSummary(
-  range: AttendanceDateRange = {}
+  range: AttendanceDateRange = {},
+  options: { force?: boolean } = {}
 ): Promise<AttendanceSummary> {
+  const key = attendanceSummaryCacheKey(range.from, range.to)
+  if (!options.force) {
+    const cached = deskCacheGet<AttendanceSummary>(key)
+    if (cached) return cached
+  }
+
   const response = await fetch(
     `${API_URL}/attendance/summary${attendanceRangeQuery(range)}`
   )
@@ -397,13 +433,22 @@ export async function fetchAttendanceSummary(
       )
     )
   }
-  return response.json() as Promise<AttendanceSummary>
+  const summary = (await response.json()) as AttendanceSummary
+  deskCacheSet(key, summary)
+  return summary
 }
 
 export async function fetchAttendanceRanking(
   range: AttendanceDateRange = {},
-  limit = 5
+  limit = 5,
+  options: { force?: boolean } = {}
 ): Promise<AttendanceRank[]> {
+  const key = attendanceRankingCacheKey(range.from, range.to, limit)
+  if (!options.force) {
+    const cached = deskCacheGet<AttendanceRank[]>(key)
+    if (cached) return cached
+  }
+
   const params = new URLSearchParams()
   if (range.from) params.set("from", range.from)
   if (range.to) params.set("to", range.to)
@@ -420,7 +465,9 @@ export async function fetchAttendanceRanking(
     )
   }
   const rows = (await response.json()) as AttendanceRankApi[]
-  return rows.map(mapAttendanceRank)
+  const mapped = rows.map(mapAttendanceRank)
+  deskCacheSet(key, mapped)
+  return mapped
 }
 
 export async function createAttendanceScan(
@@ -466,6 +513,8 @@ export async function createAttendanceScan(
     }
   }
 
+  invalidateAdminCaches()
+  invalidateDeskCaches()
   const row = (await response.json()) as AttendanceRecordApi
   return { ok: true, record: mapAttendanceRecord(row) }
 }
@@ -487,8 +536,15 @@ function mapEmployeeAttendance(
 }
 
 export async function fetchAttendanceEmployees(
-  range: AttendanceDateRange = {}
+  range: AttendanceDateRange = {},
+  options: { force?: boolean } = {}
 ): Promise<EmployeeAttendanceStats[]> {
+  const key = attendanceEmployeesCacheKey(range.from, range.to)
+  if (!options.force) {
+    const cached = adminCacheGet<EmployeeAttendanceStats[]>(key)
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(
     `${API_URL}/attendance/employees${attendanceRangeQuery(range)}`
   )
@@ -501,7 +557,9 @@ export async function fetchAttendanceEmployees(
     )
   }
   const rows = (await response.json()) as EmployeeAttendanceApi[]
-  return rows.map(mapEmployeeAttendance)
+  const mapped = rows.map(mapEmployeeAttendance)
+  adminCacheSet(key, mapped)
+  return mapped
 }
 
 type MemberApi = {
@@ -527,8 +585,15 @@ function mapManagedMember(row: MemberApi): ManagedMember {
 }
 
 export async function fetchMembers(
-  active: "all" | "true" | "false" = "all"
+  active: "all" | "true" | "false" = "all",
+  options: { force?: boolean } = {}
 ): Promise<ManagedMember[]> {
+  const key = membersCacheKey(active)
+  if (!options.force) {
+    const cached = adminCacheGet<ManagedMember[]>(key)
+    if (cached) return cached
+  }
+
   const params = new URLSearchParams({ active })
   const response = await apiAuthFetch(
     `${API_URL}/members?${params.toString()}`
@@ -542,7 +607,9 @@ export async function fetchMembers(
     )
   }
   const rows = (await response.json()) as MemberApi[]
-  return rows.map(mapManagedMember)
+  const mapped = rows.map(mapManagedMember)
+  adminCacheSet(key, mapped)
+  return mapped
 }
 
 export async function fetchNextMemberId(): Promise<string> {
@@ -581,7 +648,9 @@ export async function createMember(
       )
     )
   }
-  return mapManagedMember((await response.json()) as MemberApi)
+  const member = mapManagedMember((await response.json()) as MemberApi)
+  invalidateAdminCaches()
+  return member
 }
 
 export async function updateMember(
@@ -604,7 +673,9 @@ export async function updateMember(
       )
     )
   }
-  return mapManagedMember((await response.json()) as MemberApi)
+  const member = mapManagedMember((await response.json()) as MemberApi)
+  invalidateAdminCaches()
+  return member
 }
 
 type BorrowRecordApi = {
@@ -686,8 +757,15 @@ function mapCurrentlyOut(row: CurrentlyOutApi): CurrentlyOutRow {
 }
 
 export async function fetchBorrowScans(
-  range: AttendanceDateRange = {}
+  range: AttendanceDateRange = {},
+  options: { force?: boolean } = {}
 ): Promise<CalculatorRecord[]> {
+  const key = borrowScansCacheKey(range.from, range.to)
+  if (!options.force) {
+    const cached = deskCacheGet<CalculatorRecord[]>(key)
+    if (cached) return cached
+  }
+
   const response = await fetch(
     `${API_URL}/borrows/scans${attendanceRangeQuery(range)}`
   )
@@ -700,10 +778,19 @@ export async function fetchBorrowScans(
     )
   }
   const rows = (await response.json()) as BorrowRecordApi[]
-  return rows.map(mapBorrowRecord)
+  const mapped = rows.map(mapBorrowRecord)
+  deskCacheSet(key, mapped)
+  return mapped
 }
 
-export async function fetchBorrowSummary(): Promise<CalculatorSummary> {
+export async function fetchBorrowSummary(
+  options: { force?: boolean } = {}
+): Promise<CalculatorSummary> {
+  if (!options.force) {
+    const cached = deskCacheGet<CalculatorSummary>(BORROW_SUMMARY_CACHE_KEY)
+    if (cached) return cached
+  }
+
   const response = await fetch(`${API_URL}/borrows/summary`)
   if (!response.ok) {
     throw new Error(
@@ -713,14 +800,23 @@ export async function fetchBorrowSummary(): Promise<CalculatorSummary> {
       )
     )
   }
-  return mapBorrowSummary((await response.json()) as BorrowSummaryApi)
+  const mapped = mapBorrowSummary((await response.json()) as BorrowSummaryApi)
+  deskCacheSet(BORROW_SUMMARY_CACHE_KEY, mapped)
+  return mapped
 }
 
 export async function fetchBorrowRanking(
   groupBy: "college" | "organization",
   range: AttendanceDateRange = {},
-  limit = 5
+  limit = 5,
+  options: { force?: boolean } = {}
 ): Promise<GroupRank[]> {
+  const key = borrowRankingCacheKey(groupBy, range.from, range.to, limit)
+  if (!options.force) {
+    const cached = deskCacheGet<GroupRank[]>(key)
+    if (cached) return cached
+  }
+
   const params = new URLSearchParams()
   params.set("group_by", groupBy)
   if (range.from) params.set("from", range.from)
@@ -738,7 +834,9 @@ export async function fetchBorrowRanking(
     )
   }
   const rows = (await response.json()) as BorrowRankApi[]
-  return rows.map(mapBorrowRank)
+  const mapped = rows.map(mapBorrowRank)
+  deskCacheSet(key, mapped)
+  return mapped
 }
 
 export async function createBorrowScan(
@@ -790,11 +888,20 @@ export async function createBorrowScan(
     }
   }
 
+  invalidateAdminCaches()
+  invalidateDeskCaches()
   const row = (await response.json()) as BorrowRecordApi
   return { ok: true, record: mapBorrowRecord(row) }
 }
 
-export async function fetchBorrowCurrentlyOut(): Promise<CurrentlyOutRow[]> {
+export async function fetchBorrowCurrentlyOut(
+  options: { force?: boolean } = {}
+): Promise<CurrentlyOutRow[]> {
+  if (!options.force) {
+    const cached = adminCacheGet<CurrentlyOutRow[]>(CURRENTLY_OUT_CACHE_KEY)
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(`${API_URL}/borrows/currently-out`)
   if (!response.ok) {
     throw new Error(
@@ -805,7 +912,9 @@ export async function fetchBorrowCurrentlyOut(): Promise<CurrentlyOutRow[]> {
     )
   }
   const rows = (await response.json()) as CurrentlyOutApi[]
-  return rows.map(mapCurrentlyOut)
+  const mapped = rows.map(mapCurrentlyOut)
+  adminCacheSet(CURRENTLY_OUT_CACHE_KEY, mapped)
+  return mapped
 }
 
 type ActivityItemApi = {
@@ -837,8 +946,15 @@ function mapActivityItem(row: ActivityItemApi): AdminActivityRow {
 }
 
 export async function fetchAdminActivity(
-  range: AttendanceDateRange = {}
+  range: AttendanceDateRange = {},
+  options: { force?: boolean } = {}
 ): Promise<AdminActivityRow[]> {
+  const key = activityCacheKey(range.from, range.to)
+  if (!options.force) {
+    const cached = adminCacheGet<AdminActivityRow[]>(key)
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(
     `${API_URL}/admin/activity${attendanceRangeQuery(range)}`
   )
@@ -851,7 +967,9 @@ export async function fetchAdminActivity(
     )
   }
   const rows = (await response.json()) as ActivityItemApi[]
-  return rows.map(mapActivityItem)
+  const mapped = rows.map(mapActivityItem)
+  adminCacheSet(key, mapped)
+  return mapped
 }
 
 type DashboardKpiApi = {
@@ -895,7 +1013,14 @@ function mapDashboard(row: DashboardApi): AdminDashboardData {
   }
 }
 
-export async function fetchAdminDashboard(): Promise<AdminDashboardData> {
+export async function fetchAdminDashboard(
+  options: { force?: boolean } = {}
+): Promise<AdminDashboardData> {
+  if (!options.force) {
+    const cached = adminCacheGet<AdminDashboardData>("dashboard")
+    if (cached) return cached
+  }
+
   const response = await apiAuthFetch(`${API_URL}/admin/dashboard`)
   if (!response.ok) {
     throw new Error(
@@ -905,5 +1030,7 @@ export async function fetchAdminDashboard(): Promise<AdminDashboardData> {
       )
     )
   }
-  return mapDashboard((await response.json()) as DashboardApi)
+  const mapped = mapDashboard((await response.json()) as DashboardApi)
+  adminCacheSet("dashboard", mapped)
+  return mapped
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
+import { AdminBorrowingMonitoringSkeleton } from "@/components/admin/admin-borrowing-monitoring-skeleton"
 import { AdminCurrentlyOutTable } from "@/components/admin/admin-currently-out-table"
 import { Button } from "@/components/ui/button"
 import type { CurrentlyOutRow } from "@/data/admin-monitoring"
@@ -10,11 +11,11 @@ export function AdminBorrowingMonitoringPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadCurrentlyOut = useCallback(async () => {
+  const loadCurrentlyOut = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     try {
-      const rows = await fetchBorrowCurrentlyOut()
+      const rows = await fetchBorrowCurrentlyOut({ force })
       setCurrentlyOut(rows)
     } catch (err) {
       setCurrentlyOut([])
@@ -27,7 +28,7 @@ export function AdminBorrowingMonitoringPage() {
   }, [])
 
   useEffect(() => {
-    void loadCurrentlyOut()
+    void loadCurrentlyOut(false)
   }, [loadCurrentlyOut])
 
   return (
@@ -54,15 +55,13 @@ export function AdminBorrowingMonitoringPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadCurrentlyOut()}
+            onClick={() => void loadCurrentlyOut(true)}
           >
             Retry
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading currently out…</p>
-        </div>
+        <AdminBorrowingMonitoringSkeleton className="min-h-0 flex-1" />
       ) : (
         <AdminCurrentlyOutTable
           rows={currentlyOut}

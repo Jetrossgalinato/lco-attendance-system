@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { AdminMemberFormSheet } from "@/components/admin/admin-member-form-sheet"
+import { AdminMembersSkeleton } from "@/components/admin/admin-members-skeleton"
 import { AdminMembersTable } from "@/components/admin/admin-members-table"
 import { useAlert } from "@/components/alert-provider"
 import { Button } from "@/components/ui/button"
@@ -35,11 +36,11 @@ export function AdminMembersPage() {
   const [pendingDeactivate, setPendingDeactivate] =
     useState<ManagedMember | null>(null)
 
-  const loadMembers = useCallback(async () => {
+  const loadMembers = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     try {
-      const rows = await fetchMembers("all")
+      const rows = await fetchMembers("all", { force })
       setMembers(rows)
     } catch (err) {
       setMembers([])
@@ -50,7 +51,7 @@ export function AdminMembersPage() {
   }, [])
 
   useEffect(() => {
-    void loadMembers()
+    void loadMembers(false)
   }, [loadMembers])
 
   async function openCreate() {
@@ -175,15 +176,13 @@ export function AdminMembersPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadMembers()}
+            onClick={() => void loadMembers(true)}
           >
             Retry
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading members…</p>
-        </div>
+        <AdminMembersSkeleton className="min-h-0 flex-1" />
       ) : (
         <AdminMembersTable
           rows={members}

@@ -7,6 +7,7 @@ import {
   WeeklyAttendanceChart,
 } from "@/components/admin/admin-charts"
 import { AdminActivityTable } from "@/components/admin/admin-activity-table"
+import { AdminDashboardSkeleton } from "@/components/admin/admin-dashboard-skeleton"
 import { AdminKpiCards } from "@/components/admin/admin-kpi-cards"
 import { Button } from "@/components/ui/button"
 import type { AdminActivityRow, AdminDashboardData } from "@/data/admin"
@@ -21,14 +22,14 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     const rankingRange = weekToDateRange()
     try {
       const [nextDashboard, nextActivity] = await Promise.all([
-        fetchAdminDashboard(),
-        fetchAdminActivity(rankingRange),
+        fetchAdminDashboard({ force }),
+        fetchAdminActivity(rankingRange, { force }),
       ])
       setDashboard(nextDashboard)
       setActivity(nextActivity.slice(0, RECENT_ACTIVITY_LIMIT))
@@ -44,7 +45,7 @@ export function AdminDashboardPage() {
   }, [])
 
   useEffect(() => {
-    void loadDashboard()
+    void loadDashboard(false)
   }, [loadDashboard])
 
   return (
@@ -71,15 +72,13 @@ export function AdminDashboardPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadDashboard()}
+            onClick={() => void loadDashboard(true)}
           >
             Retry
           </Button>
         </div>
       ) : loading || !dashboard ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading dashboard…</p>
-        </div>
+        <AdminDashboardSkeleton />
       ) : (
         <>
           <AdminKpiCards kpis={dashboard.kpis} />

@@ -238,6 +238,13 @@ def _weekly_attendance(
 
 
 def build_dashboard(db: Session) -> DashboardOut:
+    from app.core.ttl_cache import cache_get, cache_set
+
+    cache_key = "admin:dashboard"
+    cached = cache_get(cache_key)
+    if isinstance(cached, DashboardOut):
+        return cached
+
     today = datetime.now(tz=LOCAL_TZ).date()
     week_from, week_to = current_week_dates(
         datetime.combine(today, datetime.min.time(), tzinfo=LOCAL_TZ)
@@ -263,7 +270,7 @@ def build_dashboard(db: Session) -> DashboardOut:
         limit=5,
     )
 
-    return DashboardOut(
+    payload = DashboardOut(
         kpis=_build_kpis(db, today=today),
         weekly_attendance=weekly,
         attendance_status=[
@@ -279,3 +286,5 @@ def build_dashboard(db: Session) -> DashboardOut:
             for rank in org_ranks
         ],
     )
+    cache_set(cache_key, payload)
+    return payload
