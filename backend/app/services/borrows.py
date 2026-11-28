@@ -190,6 +190,13 @@ def rank_borrows(
 
 def list_currently_out(db: Session) -> list[CurrentlyOutOut]:
     """Latest loan state per member who has borrow history (out or returned)."""
+    from app.core.ttl_cache import cache_get, cache_set
+
+    cache_key = "admin:currently-out"
+    cached = cache_get(cache_key)
+    if isinstance(cached, list):
+        return cached
+
     rows = db.scalars(
         select(BorrowRecord)
         .options(joinedload(BorrowRecord.member))
@@ -236,7 +243,10 @@ def list_currently_out(db: Session) -> list[CurrentlyOutOut]:
                 status=status,
             )
         )
-    return sorted(out_rows, key=lambda row: row.borrowed_at, reverse=True)
+    payload = sorted(out_rows, key=lambda row: row.borrowed_at, reverse=True)
+    cache_set(cache_key, payload)
+    return payload
+
 
 
 def create_scan(
@@ -319,6 +329,9 @@ def create_scan(
     db.add(record)
     db.commit()
     db.refresh(record)
+    from app.core.ttl_cache import invalidate_admin_caches
+
+    invalidate_admin_caches()
 
     loaded = db.scalar(
         select(BorrowRecord)

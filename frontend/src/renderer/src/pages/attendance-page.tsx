@@ -23,6 +23,16 @@ import {
   fetchAttendanceSummary,
 } from "@/lib/api"
 import {
+  attendanceRankingCacheKey,
+  attendanceScansCacheKey,
+  attendanceSummaryCacheKey,
+  clearStaleDeskCaches,
+  deskCacheGetSameDay,
+  deskCacheSet,
+  invalidateDeskCaches,
+} from "@/lib/desk-cache"
+import {
+  bumpAttendanceRank,
   drainOutbox,
   ensureDeskSnapshot,
   getDeskSyncStatus,
@@ -84,6 +94,7 @@ export function AttendancePage({
   const scanningRef = useRef(false)
   const feedbackTimerRef = useRef<number | null>(null)
   const recordsRef = useRef(records)
+  const ranksRef = useRef(ranks)
 
   useEffect(() => {
     scanTypeRef.current = scanType
@@ -96,6 +107,10 @@ export function AttendancePage({
   useEffect(() => {
     recordsRef.current = records
   }, [records])
+
+  useEffect(() => {
+    ranksRef.current = ranks
+  }, [ranks])
 
   useEffect(() => {
     if (cooldownUntil <= Date.now()) return
@@ -134,57 +149,103 @@ export function AttendancePage({
     []
   )
 
-  const applyOfflineDeskState = useCallback(async (nextRecords: AttendanceRecord[]) => {
-    setRecords(nextRecords)
-    setSummary(summarizeAttendanceLocal(nextRecords))
-    setRanks(rankAttendanceLocal(nextRecords, 5))
-    await refreshSyncStatus()
-  }, [refreshSyncStatus])
+  const persistAttendanceDeskCache = useCallback(
+    (
+      from: string,
+      to: string,
+      nextRecords: AttendanceRecord[],
+      nextSummary: AttendanceSummary,
+      nextRanks: AttendanceRank[]
+    ) => {
+      const rankingRange = weekToDateRange()
+      deskCacheSet(attendanceScansCacheKey(from, to), nextRecords)
+      deskCacheSet(attendanceSummaryCacheKey(from, to), nextSummary)
+      deskCacheSet(
+        attendanceRankingCacheKey(rankingRange.from, rankingRange.to, 5),
+        nextRanks
+      )
+    },
+    []
+  )
+
+  const applyDeskState = useCallback(
+    async (
+      nextRecords: AttendanceRecord[],
+      nextSummary: AttendanceSummary,
+      nextRanks: AttendanceRank[]
+    ) => {
+      setRecords(nextRecords)
+      setSummary(nextSummary)
+      setRanks(nextRanks)
+      await refreshSyncStatus()
+    },
+    [refreshSyncStatus]
+  )
 
   const refreshDesk = useCallback(
-    async (from: string, to: string) => {
+    async (from: string, to: string, force = false) => {
+      clearStaleDeskCaches()
       const range = { from, to }
       const rankingRange = weekToDateRange()
+      const scansKey = attendanceScansCacheKey(from, to)
+      const summaryKey = attendanceSummaryCacheKey(from, to)
+      const rankingKey = attendanceRankingCacheKey(
+        rankingRange.from,
+        rankingRange.to,
+        5
+      )
+
       try {
         const [nextRecords, nextSummary, nextRanks] = await withTimeout(
           Promise.all([
-            fetchAttendanceScans(range),
-            fetchAttendanceSummary(range),
-            fetchAttendanceRanking(rankingRange, 5),
+            fetchAttendanceScans(range, { force }),
+            fetchAttendanceSummary(range, { force }),
+            fetchAttendanceRanking(rankingRange, 5, { force }),
           ])
         )
         const merged = await loadMergedAttendance(nextRecords)
-        setRecords(merged)
-        setSummary(nextSummary)
-        setRanks(nextRanks)
+        const summaryForUi =
+          merged.length === nextRecords.length
+            ? nextSummary
+            : summarizeAttendanceLocal(merged)
+        await applyDeskState(merged, summaryForUi, nextRanks)
+        persistAttendanceDeskCache(from, to, nextRecords, nextSummary, nextRanks)
       } catch {
-        const merged = await loadMergedAttendance(recordsRef.current)
-        await applyOfflineDeskState(merged)
-        return
+        const cachedScans =
+          deskCacheGetSameDay<AttendanceRecord[]>(scansKey) ?? []
+        const cachedSummary =
+          deskCacheGetSameDay<AttendanceSummary>(summaryKey)
+        const cachedRanks =
+          deskCacheGetSameDay<AttendanceRank[]>(rankingKey)
+        const merged = await loadMergedAttendance(cachedScans)
+        const nextSummary =
+          cachedSummary && merged.length === cachedScans.length
+            ? cachedSummary
+            : summarizeAttendanceLocal(merged)
+        const nextRanks = cachedRanks ?? rankAttendanceLocal(merged, 5)
+        await applyDeskState(merged, nextSummary, nextRanks)
       }
-      await refreshSyncStatus()
     },
-    [applyOfflineDeskState, refreshSyncStatus]
+    [applyDeskState, persistAttendanceDeskCache]
   )
 
   useEffect(() => {
     void ensureDeskSnapshot().then(async () => {
       await drainOutbox()
-      await refreshDesk(fromDate, toDate)
+      await refreshDesk(fromDate, toDate, false)
     })
     const unsubOnline = subscribeConnectivity(() => {
-      void drainOutbox().then(() => refreshDesk(fromDate, toDate))
+      void drainOutbox().then(() => {
+        invalidateDeskCaches()
+        void refreshDesk(fromDate, toDate, true)
+      })
     })
     const unsubSync = subscribeSyncStatus(() => {
       void refreshSyncStatus()
     })
-    const interval = window.setInterval(() => {
-      void drainOutbox().then(() => refreshDesk(fromDate, toDate))
-    }, 30_000)
     return () => {
       unsubOnline()
       unsubSync()
-      window.clearInterval(interval)
     }
   }, [fromDate, toDate, refreshDesk, refreshSyncStatus])
 
@@ -213,23 +274,28 @@ export function AttendancePage({
         setCooldownUntil(Date.now() + SCAN_COOLDOWN_MS)
         setNow(Date.now())
 
-        if (result.offline) {
-          const merged = mergeAttendanceRecords(recordsRef.current, [
-            result.record,
-          ])
-          await applyOfflineDeskState(merged)
-        }
-
-        void refreshDesk(fromDate, toDate)
+        const merged = mergeAttendanceRecords(recordsRef.current, [
+          result.record,
+        ])
+        const nextSummary = summarizeAttendanceLocal(merged)
+        const nextRanks = bumpAttendanceRank(ranksRef.current, result.record, 5)
+        await applyDeskState(merged, nextSummary, nextRanks)
+        persistAttendanceDeskCache(
+          fromDate,
+          toDate,
+          merged,
+          nextSummary,
+          nextRanks
+        )
       } finally {
         scanningRef.current = false
         setScanning(false)
       }
     },
     [
-      applyOfflineDeskState,
+      applyDeskState,
       fromDate,
-      refreshDesk,
+      persistAttendanceDeskCache,
       showFeedback,
       toDate,
     ]

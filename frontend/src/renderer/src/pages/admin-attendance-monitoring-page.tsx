@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 
+import { AdminAttendanceMonitoringSkeleton } from "@/components/admin/admin-attendance-monitoring-skeleton"
 import { AdminEmployeesTable } from "@/components/admin/admin-employees-table"
 import { Button } from "@/components/ui/button"
 import type { EmployeeAttendanceStats } from "@/data/admin-monitoring"
@@ -10,11 +11,11 @@ export function AdminAttendanceMonitoringPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const loadEmployees = useCallback(async () => {
+  const loadEmployees = useCallback(async (force = false) => {
     setLoading(true)
     setError(null)
     try {
-      const rows = await fetchAttendanceEmployees()
+      const rows = await fetchAttendanceEmployees({}, { force })
       setEmployees(rows)
     } catch (err) {
       setEmployees([])
@@ -27,7 +28,7 @@ export function AdminAttendanceMonitoringPage() {
   }, [])
 
   useEffect(() => {
-    void loadEmployees()
+    void loadEmployees(false)
   }, [loadEmployees])
 
   return (
@@ -54,15 +55,13 @@ export function AdminAttendanceMonitoringPage() {
             variant="outline"
             size="sm"
             className="cursor-pointer"
-            onClick={() => void loadEmployees()}
+            onClick={() => void loadEmployees(true)}
           >
             Retry
           </Button>
         </div>
       ) : loading ? (
-        <div className="surface-card px-5 py-10">
-          <p className="text-sm text-muted-foreground">Loading employees…</p>
-        </div>
+        <AdminAttendanceMonitoringSkeleton className="min-h-0 flex-1" />
       ) : (
         <AdminEmployeesTable rows={employees} className="min-h-0 flex-1" />
       )}

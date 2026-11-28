@@ -22,6 +22,10 @@ export {
 } from "./sync-worker"
 export type { DeskSyncStatus } from "./types"
 export {
+  bumpAttendanceRank,
+  bumpBorrowCollegeRank,
+  bumpBorrowOrgRank,
+  bumpBorrowSummary,
   rankAttendanceLocal,
   rankBorrowsByCollegeLocal,
   rankBorrowsByOrgLocal,
