@@ -77,6 +77,8 @@ export function CalculatorPage({
   onLoginClick,
 }: CalculatorPageProps) {
   const today = toDateInputValue()
+  const [fromDate, setFromDate] = useState(today)
+  const [toDate, setToDate] = useState(today)
   const [records, setRecords] = useState<CalculatorRecord[]>([])
   const [summary, setSummary] = useState<CalculatorSummary>(EMPTY_SUMMARY)
   const [collegeRanks, setCollegeRanks] = useState<GroupRank[]>([])
@@ -182,14 +184,15 @@ export function CalculatorPage({
 
   const persistBorrowDeskCache = useCallback(
     (
+      from: string,
+      to: string,
       nextRecords: CalculatorRecord[],
       nextSummary: CalculatorSummary,
       nextCollege: GroupRank[],
       nextOrg: GroupRank[]
     ) => {
-      const liveRange = { from: today, to: today }
       const rankingRange = weekToDateRange()
-      deskCacheSet(borrowScansCacheKey(liveRange.from, liveRange.to), nextRecords)
+      deskCacheSet(borrowScansCacheKey(from, to), nextRecords)
       deskCacheSet(BORROW_SUMMARY_CACHE_KEY, nextSummary)
       deskCacheSet(
         borrowRankingCacheKey(
@@ -210,7 +213,7 @@ export function CalculatorPage({
         nextOrg
       )
     },
-    [today]
+    []
   )
 
   const applyDeskState = useCallback(
@@ -230,11 +233,11 @@ export function CalculatorPage({
   )
 
   const refreshDesk = useCallback(
-    async (force = false) => {
+    async (from: string, to: string, force = false) => {
       clearStaleDeskCaches()
-      const liveRange = { from: today, to: today }
+      const liveRange = { from, to }
       const rankingRange = weekToDateRange()
-      const scansKey = borrowScansCacheKey(liveRange.from, liveRange.to)
+      const scansKey = borrowScansCacheKey(from, to)
       const collegeKey = borrowRankingCacheKey(
         "college",
         rankingRange.from,
@@ -265,6 +268,8 @@ export function CalculatorPage({
             : await summarizeBorrowsLocal(merged)
         await applyDeskState(merged, summaryForUi, nextCollege, nextOrg)
         persistBorrowDeskCache(
+          from,
+          to,
           nextRecords,
           nextSummary,
           nextCollege,
@@ -289,18 +294,18 @@ export function CalculatorPage({
         await applyDeskState(merged, nextSummary, nextCollege, nextOrg)
       }
     },
-    [applyDeskState, persistBorrowDeskCache, today]
+    [applyDeskState, persistBorrowDeskCache]
   )
 
   useEffect(() => {
     void ensureDeskSnapshot().then(async () => {
       await drainOutbox()
-      await refreshDesk(false)
+      await refreshDesk(fromDate, toDate, false)
     })
     const unsubOnline = subscribeConnectivity(() => {
       void drainOutbox().then(() => {
         invalidateDeskCaches()
-        void refreshDesk(true)
+        void refreshDesk(fromDate, toDate, true)
       })
     })
     const unsubSync = subscribeSyncStatus(() => {
@@ -310,7 +315,7 @@ export function CalculatorPage({
       unsubOnline()
       unsubSync()
     }
-  }, [refreshDesk, refreshSyncStatus])
+  }, [fromDate, toDate, refreshDesk, refreshSyncStatus])
 
   const handleScanTypeChange = useCallback(
     (type: BorrowType) => {
@@ -394,13 +399,27 @@ export function CalculatorPage({
           5
         )
         await applyDeskState(merged, nextSummary, nextCollege, nextOrg)
-        persistBorrowDeskCache(merged, nextSummary, nextCollege, nextOrg)
+        persistBorrowDeskCache(
+          fromDate,
+          toDate,
+          merged,
+          nextSummary,
+          nextCollege,
+          nextOrg
+        )
       } finally {
         scanningRef.current = false
         setScanning(false)
       }
     },
-    [applyDeskState, persistBorrowDeskCache, resetPendingMember, showFeedback]
+    [
+      applyDeskState,
+      fromDate,
+      persistBorrowDeskCache,
+      resetPendingMember,
+      showFeedback,
+      toDate,
+    ]
   )
 
   const sessionLabel = useMemo(() => {
@@ -460,7 +479,13 @@ export function CalculatorPage({
         </section>
 
         <div className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <CalculatorTable records={records} />
+          <CalculatorTable
+            records={records}
+            fromDate={fromDate}
+            toDate={toDate}
+            onFromDateChange={setFromDate}
+            onToDateChange={setToDate}
+          />
           <CalculatorRanking
             collegeRanks={collegeRanks}
             organizationRanks={organizationRanks}
