@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -111,9 +111,14 @@ export function AttendanceTable({
       </div>
 
       {records.length === 0 ? (
-        <p className="flex-1 px-5 py-10 text-sm text-muted-foreground">
-          No scans in this date range.
-        </p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-12 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
+            <Inbox className="size-5" strokeWidth={1.75} aria-hidden />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            No scans in this date range.
+          </p>
+        </div>
       ) : (
         <>
           <div className="min-h-0 flex-1">
