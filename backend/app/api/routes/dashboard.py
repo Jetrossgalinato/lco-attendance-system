@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -12,7 +14,11 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 @router.get("/dashboard", response_model=DashboardOut)
 def get_dashboard(
+    from_date: date | None = Query(default=None, alias="from"),
+    to_date: date | None = Query(default=None, alias="to"),
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ) -> DashboardOut:
-    return dashboard_service.build_dashboard(db)
+    return dashboard_service.build_dashboard(
+        db, from_date=from_date, to_date=to_date
+    )

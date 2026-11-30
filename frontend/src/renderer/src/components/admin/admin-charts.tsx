@@ -100,11 +100,13 @@ function ChartTooltip({
 
 export function WeeklyAttendanceChart({
   data,
+  subtitle = "Present vs late · 7 days",
 }: {
   data: WeeklyAttendancePoint[]
+  subtitle?: string
 }) {
   return (
-    <ChartCard title="Weekly attendance" subtitle="Present vs late · 7 days">
+    <ChartCard title="Attendance" subtitle={subtitle}>
       <ResponsiveContainer width="100%" height={260}>
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
           <defs>
@@ -144,9 +146,15 @@ export function WeeklyAttendanceChart({
   )
 }
 
-export function BorrowsByCollegeChart({ data }: { data: NamedCount[] }) {
+export function BorrowsByCollegeChart({
+  data,
+  subtitle = "Calculator loans · this week",
+}: {
+  data: NamedCount[]
+  subtitle?: string
+}) {
   return (
-    <ChartCard title="Borrows by college" subtitle="Calculator loans · this week">
+    <ChartCard title="Borrows by college" subtitle={subtitle}>
       <ResponsiveContainer width="100%" height={260}>
         <BarChart data={data} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID_STROKE} strokeDasharray="3 3" vertical={false} />
@@ -172,9 +180,15 @@ export function BorrowsByCollegeChart({ data }: { data: NamedCount[] }) {
   )
 }
 
-export function AttendanceStatusChart({ data }: { data: StatusSlice[] }) {
+export function AttendanceStatusChart({
+  data,
+  subtitle = "Present vs late · this week",
+}: {
+  data: StatusSlice[]
+  subtitle?: string
+}) {
   return (
-    <ChartCard title="Attendance status" subtitle="Present vs late · this week">
+    <ChartCard title="Attendance status" subtitle={subtitle}>
       <ResponsiveContainer width="100%" height={260}>
         <PieChart>
           <Pie
@@ -198,9 +212,15 @@ export function AttendanceStatusChart({ data }: { data: StatusSlice[] }) {
   )
 }
 
-export function TopOrganizationsChart({ data }: { data: NamedCount[] }) {
+export function TopOrganizationsChart({
+  data,
+  subtitle = "Borrow volume · this week",
+}: {
+  data: NamedCount[]
+  subtitle?: string
+}) {
   return (
-    <ChartCard title="Top organizations" subtitle="Borrow volume · this week">
+    <ChartCard title="Top organizations" subtitle={subtitle}>
       <ResponsiveContainer width="100%" height={260}>
         <BarChart
           layout="vertical"

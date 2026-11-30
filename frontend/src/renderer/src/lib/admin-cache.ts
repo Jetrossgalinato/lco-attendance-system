@@ -25,6 +25,7 @@ export function invalidateAdminCaches(): void {
   for (const key of [...store.keys()]) {
     if (
       key === "dashboard" ||
+      key.startsWith("dashboard:") ||
       key === "currently-out" ||
       key.startsWith("activity:") ||
       key.startsWith("attendance-employees") ||
@@ -33,6 +34,10 @@ export function invalidateAdminCaches(): void {
       store.delete(key)
     }
   }
+}
+
+export function dashboardCacheKey(from?: string, to?: string): string {
+  return `dashboard:${from ?? "*"}:${to ?? "*"}`
 }
 
 export function activityCacheKey(from?: string, to?: string): string {

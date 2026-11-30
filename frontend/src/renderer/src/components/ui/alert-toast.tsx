@@ -9,6 +9,8 @@ export type AlertToastProps = {
   title: string
   message?: string
   visible: boolean
+  durationMs: number
+  progressKey: number
   onClose: () => void
 }
 
@@ -17,6 +19,8 @@ export function AlertToast({
   title,
   message,
   visible,
+  durationMs,
+  progressKey,
   onClose,
 }: AlertToastProps) {
   const Icon = tone === "success" ? CheckCircle2 : CircleAlert
@@ -24,7 +28,7 @@ export function AlertToast({
   return (
     <div
       className={cn(
-        "alert-toast pointer-events-auto flex w-[min(420px,calc(100vw-2rem))] items-start gap-3 rounded-2xl border px-4 py-3 shadow-[var(--shadow-3)]",
+        "alert-toast pointer-events-auto relative flex w-[min(420px,calc(100vw-2rem))] items-start gap-3 overflow-hidden rounded-2xl border px-4 py-3 pb-3.5 shadow-[var(--shadow-3)]",
         tone === "success"
           ? "border-lime/50 bg-card text-foreground"
           : "border-destructive/30 bg-card text-foreground",
@@ -54,6 +58,19 @@ export function AlertToast({
       >
         <X className="size-4" />
       </button>
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-muted/50"
+        aria-hidden
+      >
+        <div
+          key={progressKey}
+          className={cn(
+            "alert-toast-progress h-full origin-left",
+            tone === "success" ? "bg-deep-lime" : "bg-destructive"
+          )}
+          style={{ animationDuration: `${durationMs}ms` }}
+        />
+      </div>
     </div>
   )
 }

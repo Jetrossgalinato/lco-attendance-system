@@ -44,6 +44,7 @@ type AlertProviderProps = {
 export function AlertProvider({ children }: AlertProviderProps) {
   const [payload, setPayload] = useState<AlertPayload | null>(null)
   const [visible, setVisible] = useState(false)
+  const [progressKey, setProgressKey] = useState(0)
   const dismissTimerRef = useRef<number | null>(null)
   const exitTimerRef = useRef<number | null>(null)
 
@@ -71,6 +72,7 @@ export function AlertProvider({ children }: AlertProviderProps) {
     (next: AlertPayload) => {
       clearTimers()
       setPayload(next)
+      setProgressKey((current) => current + 1)
       setVisible(false)
       window.requestAnimationFrame(() => {
         window.requestAnimationFrame(() => {
@@ -100,6 +102,8 @@ export function AlertProvider({ children }: AlertProviderProps) {
             title={payload.title}
             message={payload.message}
             visible={visible}
+            durationMs={AUTO_DISMISS_MS}
+            progressKey={progressKey}
             onClose={hideAlert}
           />
         ) : null}
