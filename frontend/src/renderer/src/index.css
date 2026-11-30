@@ -352,6 +352,21 @@ h3 {
     opacity 360ms ease;
 }
 
+.alert-toast-progress {
+  animation-name: alert-toast-progress-shrink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes alert-toast-progress-shrink {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /*
   html5-qrcode: keep display = decode geometry.
   object-fit:cover / absolute canvas overrides break scanning.
