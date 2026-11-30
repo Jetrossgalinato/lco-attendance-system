@@ -13,6 +13,7 @@ import {
   adminCacheSet,
   attendanceEmployeesCacheKey,
   CURRENTLY_OUT_CACHE_KEY,
+  dashboardCacheKey,
   invalidateAdminCaches,
   membersCacheKey,
 } from "@/lib/admin-cache"
@@ -1014,14 +1015,18 @@ function mapDashboard(row: DashboardApi): AdminDashboardData {
 }
 
 export async function fetchAdminDashboard(
+  range: AttendanceDateRange = {},
   options: { force?: boolean } = {}
 ): Promise<AdminDashboardData> {
+  const key = dashboardCacheKey(range.from, range.to)
   if (!options.force) {
-    const cached = adminCacheGet<AdminDashboardData>("dashboard")
+    const cached = adminCacheGet<AdminDashboardData>(key)
     if (cached) return cached
   }
 
-  const response = await apiAuthFetch(`${API_URL}/admin/dashboard`)
+  const response = await apiAuthFetch(
+    `${API_URL}/admin/dashboard${attendanceRangeQuery(range)}`
+  )
   if (!response.ok) {
     throw new Error(
       await readErrorMessage(
@@ -1031,6 +1036,6 @@ export async function fetchAdminDashboard(
     )
   }
   const mapped = mapDashboard((await response.json()) as DashboardApi)
-  adminCacheSet("dashboard", mapped)
+  adminCacheSet(key, mapped)
   return mapped
 }
