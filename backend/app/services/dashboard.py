@@ -1,4 +1,3 @@
-from calendar import monthrange
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select
@@ -84,26 +83,23 @@ def _active_attendance_days(
     return len(days)
 
 
-def _build_kpis(db: Session, *, today: date) -> list[DashboardKpiOut]:
-    week_from, week_to = current_week_dates(
-        datetime.combine(today, datetime.min.time(), tzinfo=LOCAL_TZ)
-    )
-    # Prior calendar week (Mon–Sun before this week's Monday).
-    prior_week_to = week_from - timedelta(days=1)
-    prior_week_from = prior_week_to - timedelta(days=6)
+def _prior_range(from_date: date, to_date: date) -> tuple[date, date]:
+    span_days = (to_date - from_date).days + 1
+    prior_to = from_date - timedelta(days=1)
+    prior_from = prior_to - timedelta(days=span_days - 1)
+    return prior_from, prior_to
 
-    month_from = today.replace(day=1)
-    if today.month == 1:
-        prior_month_last = today.replace(year=today.year - 1, month=12, day=31)
-        prior_month_from = prior_month_last.replace(day=1)
-    else:
-        prior_month_last_day = monthrange(today.year, today.month - 1)[1]
-        prior_month_from = today.replace(
-            month=today.month - 1, day=1
-        )
-        prior_month_last = today.replace(
-            month=today.month - 1, day=prior_month_last_day
-        )
+
+def _day_label(day: date, *, use_weekday: bool) -> str:
+    if use_weekday:
+        return DAY_LABELS[day.weekday()]
+    return f"{day.strftime('%b')} {day.day}"
+
+
+def _build_kpis(
+    db: Session, *, from_date: date, to_date: date
+) -> list[DashboardKpiOut]:
+    prior_from, prior_to = _prior_range(from_date, to_date)
 
     active_members = int(
         db.scalar(
@@ -113,48 +109,46 @@ def _build_kpis(db: Session, *, today: date) -> list[DashboardKpiOut]:
         )
         or 0
     )
-    created_this_week = _count_members_created(
-        db, from_date=week_from, to_date=today
+    created_range = _count_members_created(
+        db, from_date=from_date, to_date=to_date
     )
-    created_prior_week = _count_members_created(
-        db, from_date=prior_week_from, to_date=prior_week_to
+    created_prior = _count_members_created(
+        db, from_date=prior_from, to_date=prior_to
     )
 
-    active_days_month = _active_attendance_days(
-        db, from_date=month_from, to_date=today
+    active_days = _active_attendance_days(
+        db, from_date=from_date, to_date=to_date
     )
-    active_days_prior_month = _active_attendance_days(
-        db, from_date=prior_month_from, to_date=prior_month_last
+    active_days_prior = _active_attendance_days(
+        db, from_date=prior_from, to_date=prior_to
     )
-    active_days_delta = active_days_month - active_days_prior_month
+    active_days_delta = active_days - active_days_prior
     active_days_delta_str = (
-        f"+{active_days_delta} this month"
+        f"+{active_days_delta} vs prior"
         if active_days_delta >= 0
-        else f"{active_days_delta} this month"
+        else f"{active_days_delta} vs prior"
     )
 
-    borrows_week = _count_borrow_events(
+    borrows = _count_borrow_events(
         db,
-        from_date=week_from,
-        to_date=today,
+        from_date=from_date,
+        to_date=to_date,
         borrow_type=BorrowType.borrow,
     )
     borrows_prior = _count_borrow_events(
         db,
-        from_date=prior_week_from,
-        to_date=prior_week_to,
+        from_date=prior_from,
+        to_date=prior_to,
         borrow_type=BorrowType.borrow,
     )
-    returns_week = _count_borrow_events(
+    returns = _count_borrow_events(
         db,
-        from_date=week_from,
-        to_date=today,
+        from_date=from_date,
+        to_date=to_date,
         borrow_type=BorrowType.return_,
     )
     return_rate = (
-        0
-        if borrows_week == 0
-        else round((returns_week / borrows_week) * 100)
+        0 if borrows == 0 else round((returns / borrows) * 100)
     )
 
     return [
@@ -162,34 +156,44 @@ def _build_kpis(db: Session, *, today: date) -> list[DashboardKpiOut]:
             key="members",
             label="Members",
             value=active_members,
-            delta=_pct_change(created_this_week, created_prior_week),
+            delta=_pct_change(created_range, created_prior),
         ),
         DashboardKpiOut(
             key="active_days",
             label="Active days",
-            value=active_days_month,
+            value=active_days,
             delta=active_days_delta_str,
         ),
         DashboardKpiOut(
             key="borrows",
             label="Borrows",
-            value=borrows_week,
-            delta=_pct_change(borrows_week, borrows_prior),
+            value=borrows,
+            delta=_pct_change(borrows, borrows_prior),
         ),
         DashboardKpiOut(
             key="returns",
             label="Returns",
-            value=returns_week,
+            value=returns,
             delta=f"{return_rate}% return rate",
         ),
     ]
 
 
-def _weekly_attendance(
-    db: Session, *, week_from: date, week_to: date, today: date
+def _attendance_series(
+    db: Session, *, from_date: date, to_date: date, today: date
 ) -> list[WeeklyAttendancePointOut]:
-    start, end = parse_day_bounds(week_from, week_to)
+    start, end = parse_day_bounds(from_date, to_date)
     assert start is not None and end is not None
+
+    span_days = (to_date - from_date).days + 1
+    # Cap chart points to keep the series readable.
+    if span_days > 62:
+        from_date = to_date - timedelta(days=61)
+        span_days = 62
+        start, end = parse_day_bounds(from_date, to_date)
+        assert start is not None and end is not None
+
+    use_weekday = span_days == 7 and from_date.weekday() == 0
 
     rows = db.execute(
         select(
@@ -202,8 +206,8 @@ def _weekly_attendance(
     ).all()
 
     by_day: dict[date, dict[str, int]] = {
-        week_from + timedelta(days=offset): {"present": 0, "late": 0}
-        for offset in range(7)
+        from_date + timedelta(days=offset): {"present": 0, "late": 0}
+        for offset in range(span_days)
     }
     for scanned_at, status in rows:
         local_day = scanned_at.astimezone(LOCAL_TZ).date()
@@ -216,20 +220,21 @@ def _weekly_attendance(
             bucket["late"] += 1
 
     points: list[WeeklyAttendancePointOut] = []
-    for offset in range(7):
-        day = week_from + timedelta(days=offset)
+    for offset in range(span_days):
+        day = from_date + timedelta(days=offset)
         counts = by_day[day]
-        # Future days in the week stay at zero.
         if day > today:
             points.append(
                 WeeklyAttendancePointOut(
-                    day=DAY_LABELS[offset], present=0, late=0
+                    day=_day_label(day, use_weekday=use_weekday),
+                    present=0,
+                    late=0,
                 )
             )
         else:
             points.append(
                 WeeklyAttendancePointOut(
-                    day=DAY_LABELS[offset],
+                    day=_day_label(day, use_weekday=use_weekday),
                     present=counts["present"],
                     late=counts["late"],
                 )
@@ -237,42 +242,52 @@ def _weekly_attendance(
     return points
 
 
-def build_dashboard(db: Session) -> DashboardOut:
+def build_dashboard(
+    db: Session,
+    *,
+    from_date: date | None = None,
+    to_date: date | None = None,
+) -> DashboardOut:
     from app.core.ttl_cache import cache_get, cache_set
 
-    cache_key = "admin:dashboard"
+    today = datetime.now(tz=LOCAL_TZ).date()
+    if from_date is None or to_date is None:
+        week_from, week_to = current_week_dates(
+            datetime.combine(today, datetime.min.time(), tzinfo=LOCAL_TZ)
+        )
+        from_date = from_date or week_from
+        to_date = to_date or today
+    if to_date < from_date:
+        from_date, to_date = to_date, from_date
+
+    cache_key = f"admin:dashboard:{from_date}:{to_date}"
     cached = cache_get(cache_key)
     if isinstance(cached, DashboardOut):
         return cached
 
-    today = datetime.now(tz=LOCAL_TZ).date()
-    week_from, week_to = current_week_dates(
-        datetime.combine(today, datetime.min.time(), tzinfo=LOCAL_TZ)
+    series = _attendance_series(
+        db, from_date=from_date, to_date=to_date, today=today
     )
-
-    weekly = _weekly_attendance(
-        db, week_from=week_from, week_to=week_to, today=today
-    )
-    present_total = sum(point.present for point in weekly)
-    late_total = sum(point.late for point in weekly)
+    present_total = sum(point.present for point in series)
+    late_total = sum(point.late for point in series)
 
     college_ranks = rank_borrows(
         db,
         group_by="college",
-        from_date=week_from,
-        to_date=today,
+        from_date=from_date,
+        to_date=to_date,
     )
     org_ranks = rank_borrows(
         db,
         group_by="organization",
-        from_date=week_from,
-        to_date=today,
+        from_date=from_date,
+        to_date=to_date,
         limit=5,
     )
 
     payload = DashboardOut(
-        kpis=_build_kpis(db, today=today),
-        weekly_attendance=weekly,
+        kpis=_build_kpis(db, from_date=from_date, to_date=to_date),
+        weekly_attendance=series,
         attendance_status=[
             StatusSliceOut(name="Present", value=present_total),
             StatusSliceOut(name="Late", value=late_total),
